@@ -40,10 +40,9 @@ try {
   say('Mesures', net); need(typeof net.ping === 'number', 'temps de réponse impossible'); need(/^200 250000/.test(net.debit), 'débit impossible : ' + net.debit);
   sh('adb shell svc wifi disable'); await wait(8000);
   const cell = await read(); say('Signal mobile', cell); need(cell?.type === 'cellular' && cell.cell?.level !== undefined, 'signal mobile non lu');
-  say('Détail Android', sh("adb shell dumpsys telephony.registry | grep -m1 mSignalStrength= || true").slice(0, 700));
   // Le réseau baisse puis remonte : l'app doit le voir
   const levels = [];
-  for (const p of [0, 4, 1]) { sh(`adb emu gsm signal-profile ${p}`); await wait(5000); const c = (await read()).cell; levels.push([p, c?.level, c?.rsrp ?? null, c?.tech ?? null]); }
+  for (const p of [1, 4, 1]) { sh(`adb emu gsm signal-profile ${p}`); let c, before = levels.at(-1)?.[1]; for (let k = 0; k < 8; k++) { await wait(2000); c = (await read()).cell; if (c?.level !== before) break; } levels.push([p, c?.level, c?.rsrp ?? null, c?.tech ?? null]); }
   say('Signal qui varie [réglage, barres, dBm, réseau]', levels); need(new Set(levels.map((l) => l[1])).size > 1, 'le signal ne varie pas');
   await js("document.querySelector('#tuto').close();document.querySelector('#go').click()"); await wait(14000);
   const live = await js(screen); say('Recherche', live); need(await js("return !document.querySelector('#live').hidden"), 'la recherche ne démarre pas');
@@ -51,10 +50,10 @@ try {
   const rooms = await js("return document.querySelector('#rooms').textContent"); say('Marquage', rooms || 'vide'); need(rooms, 'marquage impossible');
 } catch (e) { need(false, String(e.message || e)); }
 say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
+const why = sh(`adb shell dumpsys activity exit-info ${ID} | grep -c 'process=${ID} reason' || true`); need(why === '0', "Android a fermé l'app");
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Raison de fermeture', sh(`adb shell dumpsys activity exit-info ${ID} | grep -E 'reason=|description=|subreason' | head -6 || true`).replace(/\s+/g, ' ').slice(0, 700));
 say('Mémoire', sh("adb shell cat /proc/meminfo | grep -E 'MemTotal|MemAvailable' || true").replace(/\s+/g, ' '));
-say('Journal', sh(`adb logcat -d -b all | grep -iE 'am_kill|am_proc_died|am_crash|am_anr|has died|killing|lowmemorykiller|lmkd|Fatal signal|force.?stop|Force stopping' | tail -14 || true`).slice(0, 2400));
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
 const all = report.join(' ⏎ ').replace(/\r?\n/g, ' ¶ ');
 for (let i = 0; i < Math.min(all.length, 9 * 3500); i += 3500) console.log(`::notice title=Rapport ${1 + i / 3500}::${all.slice(i, i + 3500)}`);
