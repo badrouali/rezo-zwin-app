@@ -10,8 +10,7 @@ for (const p of ['INTERNET', 'ACCESS_WIFI_STATE', 'ACCESS_NETWORK_STATE']) {
   const name = `android.permission.${p}`;
   if (!xml.includes(`"${name}"`)) xml = xml.replace('</manifest>', `    <uses-permission android:name="${name}" />\n</manifest>`);
 }
-// AndroidX télécharge des emojis via les services Google au démarrage. L'app dépend alors d'eux :
-// quand ils redémarrent, Android la ferme. Elle n'en a pas besoin, donc on retire cette étape.
+// AndroidX télécharge des emojis via les services Google au démarrage : l'app n'en a pas besoin.
 if (!xml.includes('EmojiCompatInitializer')) {
   if (!xml.includes('xmlns:tools')) xml = xml.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
   xml = xml.replace('</application>', `

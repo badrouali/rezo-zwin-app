@@ -5,6 +5,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // GitHub limite le nombre de messages : tout part en un seul rapport à la fin
 const report = [], say = (t, v) => { report.push(`${t} = ${typeof v === 'string' ? v : JSON.stringify(v)}`); console.log(report.at(-1)); };
 const ID = 'ma.rezozwin.app';
+// Le moteur web d'Android (WebView) se relie aux polices des services Google. Quand ces services redémarrent,
+// Android ferme les apps reliées. C'est courant juste après le premier démarrage d'un téléphone virtuel :
+// on attend donc qu'ils soient stables pendant 90 secondes.
+for (let pid = '', since = Date.now(), t0 = since; Date.now() - since < 90000 && Date.now() - t0 < 480000; await wait(3000)) {
+  const now = sh('adb shell pidof com.google.android.gms.persistent || true');
+  if (!now || now !== pid) { pid = now; since = Date.now(); }
+}
 sh('adb logcat -c');
 sh(`adb shell am start -W -n ${ID}/.MainActivity`);
 await wait(12000);
@@ -52,13 +59,20 @@ try {
   const live = await js(screen); say('Recherche', live); need(await js("return !document.querySelector('#live').hidden"), 'la recherche ne démarre pas');
   await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); for (let k = 0; k < 8; k++) { await wait(2000); say('  marquage ' + (k + 1) * 2 + ' s', (await js("return (document.querySelector('#measuring').hidden?'fini':'mesure '+document.querySelector('#measuring i').style.width)"))); }
   const rooms = await js("return document.querySelector('#rooms').textContent"); say('Marquage', rooms || 'vide'); need(rooms, 'marquage impossible');
+  // Fermeture brutale puis réouverture : rien ne doit être perdu
+  await js("document.querySelector('[data-tab=live]').click()"); await wait(5000);
+  const before = await js("return JSON.parse(localStorage.getItem('rezozwin.chemin')||'{}').trails?.mobile?.pts?.length||0"); await wait(3000);
+  ws.close(); sh(`adb shell am force-stop ${ID}`); await wait(2000); sh(`adb shell am start -W -n ${ID}/.MainActivity`); await wait(9000); await connect();
+  const after = await js("return JSON.parse(localStorage.getItem('rezozwin.chemin')||'{}').trails?.mobile?.pts?.length||0");
+  await js("document.querySelector('#tuto').open&&document.querySelector('#tuto').close();document.querySelector('[data-tab=map]').click()"); await wait(500);
+  const again = await js("return document.querySelector('#rooms').textContent");
+  say('Après fermeture brutale', `endroits : ${again || 'aucun'}, mesures du chemin : ${before} puis ${after}`); need(again && after >= before && before > 0, 'des données ont été perdues');
 } catch (e) { need(false, String(e.message || e)); }
 say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
-const why = sh(`adb shell dumpsys activity exit-info ${ID} | grep -c 'process=${ID} reason' || true`); need(why === '0', "Android a fermé l'app");
+const why = sh(`adb shell dumpsys activity exit-info ${ID} | grep -cE 'process=${ID} reason=(4|5|6|12) ' || true`); need(why === '0', "Android a fermé l'app");
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Raison de fermeture', sh(`adb shell dumpsys activity exit-info ${ID} | grep -E 'reason=|description=|subreason' | head -6 || true`).replace(/\s+/g, ' ').slice(0, 700));
 say('Version du moteur web', sh("adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true"));
-say('Qui a lié', sh(`adb logcat -d -b all | grep -iE 'fonts' | grep -iE 'provider|rezozwin|Font' | head -8 || true`).slice(0, 1200));
 say('Mémoire', sh("adb shell cat /proc/meminfo | grep -E 'MemTotal|MemAvailable' || true").replace(/\s+/g, ' '));
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
 const all = report.join(' ⏎ ').replace(/\r?\n/g, ' ¶ ');

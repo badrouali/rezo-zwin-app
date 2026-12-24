@@ -63,6 +63,11 @@
 
   /* ---------- Capteurs : orientation et pas (mêmes événements sur Android et iPhone) ---------- */
   const trails = { mobile: M.newTrail(), wifi: M.newTrail() }, trail = () => trails[state.mode];
+  // Android peut fermer l'app sans prévenir (services Google qui redémarrent) : on reprend la recherche où elle en était
+  const TRAIL = 'rezozwin.chemin';
+  try { const o = JSON.parse(localStorage.getItem(TRAIL)); if (Date.now() - o.at < 180000) Object.assign(trails, o.trails); } catch {}
+  let kept = 0;
+  const keepTrail = () => { if (Date.now() - kept < 2000) return; kept = Date.now(); try { localStorage.setItem(TRAIL, JSON.stringify({ at: kept, trails })); } catch {} };
   const sense = { heading: null, moving: false, src: '' }, isStep = M.stepper();
   const compass = () => cur().demo || (sense.heading !== null && sense.moving);
   const heading = () => (cur().demo ? sim.h : sense.heading);
@@ -72,7 +77,7 @@
     // on garde une seule source, la meilleure, pour que la flèche ne saute pas
     const rank = { '': 0, rel: 1, abs: 2, ios: 3 };
     if (rank[src] < rank[sense.src]) return;
-    if (src !== sense.src) { sense.src = src; if (trail().steps) trails[state.mode] = M.newTrail(); }
+    if (src !== sense.src) { if (sense.src && trail().steps) trails[state.mode] = M.newTrail(); sense.src = src; }
     sense.heading = ((src === 'ios' ? e.webkitCompassHeading : 360 - e.alpha) + (screen.orientation?.angle || 0) + 360) % 360;
     if (!cur().demo) aim();
   }
@@ -224,7 +229,7 @@
     }
     // La mesure couvre les dernières secondes : on la range au milieu du chemin parcouru pendant ce temps
     const k = signalOf(r) === null ? recent.length : Math.min(2, recent.length), way = recent.slice(-k);
-    if (compass()) M.note(trail(), now, way.reduce((t, p) => t + p.x, 0) / k, way.reduce((t, p) => t + p.y, 0) / k);
+    if (compass()) keepTrail(M.note(trail(), now, way.reduce((t, p) => t + p.x, 0) / k, way.reduce((t, p) => t + p.y, 0) / k));
     shown = shown === null ? now : shown + (now - shown) * 0.45;
     hist.push(shown); if (hist.length > 7) hist.shift();
     let l = M.level(Math.round(shown));
