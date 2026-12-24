@@ -29,3 +29,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Polices copiées depuis npm
+/www/fonts/

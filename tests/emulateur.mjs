@@ -31,8 +31,11 @@ const js = (code) => new Promise((ok, ko) => {
 const screen = "return ['#word','#say','#mode','#pill','#introText'].map((s)=>document.querySelector(s)).filter((e)=>e.offsetParent).map((e)=>e.textContent).join(' | ')";
 const read = () => js('return await Capacitor.Plugins.WifiSignal.read()');
 const need = (ok, what) => { if (!ok) { say('ÉCHEC', what); process.exitCode = 1; } };
+const link = () => sh(`adb shell dumpsys activity providers | grep -A40 'gms.fonts' | grep -c '${ID}' || true`);
 try {
   await connect();
+  say('Liens vers les polices Google au démarrage', link());
+  say('Police', await js("await document.fonts.ready; return [...document.fonts].map((f)=>f.weight+' '+f.status).join()"));
   say('Page', await js('return document.title + " " + innerWidth + "x" + innerHeight + " tuto=" + document.querySelector("#tuto").open'));
   const wifi = await read(); say('Signal en Wi-Fi', wifi); need(wifi?.type, 'lecture du signal impossible');
   say('Capteurs', await js("const n={};for(const t of ['deviceorientation','deviceorientationabsolute','devicemotion'])addEventListener(t,(e)=>{n[t]=(n[t]||0)+1});await new Promise(r=>setTimeout(r,2500));return n"));
@@ -44,6 +47,7 @@ try {
   const levels = [];
   for (const p of [1, 4, 1]) { sh(`adb emu gsm signal-profile ${p}`); let c, before = levels.at(-1)?.[1]; for (let k = 0; k < 8; k++) { await wait(2000); c = (await read()).cell; if (c?.level !== before) break; } levels.push([p, c?.level, c?.rsrp ?? null, c?.tech ?? null]); }
   say('Signal qui varie [réglage, barres, dBm, réseau]', levels); need(new Set(levels.map((l) => l[1])).size > 1, 'le signal ne varie pas');
+  say('Liens vers les polices Google ensuite', link());
   await js("document.querySelector('#tuto').close();document.querySelector('#go').click()"); await wait(14000);
   const live = await js(screen); say('Recherche', live); need(await js("return !document.querySelector('#live').hidden"), 'la recherche ne démarre pas');
   await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); for (let k = 0; k < 8; k++) { await wait(2000); say('  marquage ' + (k + 1) * 2 + ' s', (await js("return (document.querySelector('#measuring').hidden?'fini':'mesure '+document.querySelector('#measuring i').style.width)"))); }
@@ -53,6 +57,8 @@ say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
 const why = sh(`adb shell dumpsys activity exit-info ${ID} | grep -c 'process=${ID} reason' || true`); need(why === '0', "Android a fermé l'app");
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Raison de fermeture', sh(`adb shell dumpsys activity exit-info ${ID} | grep -E 'reason=|description=|subreason' | head -6 || true`).replace(/\s+/g, ' ').slice(0, 700));
+say('Version du moteur web', sh("adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true"));
+say('Qui a lié', sh(`adb logcat -d -b all | grep -iE 'fonts' | grep -iE 'provider|rezozwin|Font' | head -8 || true`).slice(0, 1200));
 say('Mémoire', sh("adb shell cat /proc/meminfo | grep -E 'MemTotal|MemAvailable' || true").replace(/\s+/g, ' '));
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
 const all = report.join(' ⏎ ').replace(/\r?\n/g, ' ¶ ');

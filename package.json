@@ -5,8 +5,9 @@
   "description": "Trouve où poser une box 4G/5G, puis vérifie le Wi-Fi",
   "scripts": {
     "test": "node --test tests/engine.test.js tests/boussole.test.js",
-    "android": "npx cap add android && node scripts/setup-android.mjs && npx cap sync android",
-    "ios": "npx cap add ios && node scripts/setup-ios.mjs && npx cap sync ios"
+    "android": "npm run polices && npx cap add android && node scripts/setup-android.mjs && npx cap sync android",
+    "ios": "npm run polices && npx cap add ios && node scripts/setup-ios.mjs && npx cap sync ios",
+    "polices": "node scripts/copier-polices.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
@@ -15,5 +16,8 @@
     "@capacitor/ios": "^8.0.0",
     "@capacitor/network": "^8.0.0"
   },
-  "devDependencies": { "@capacitor/cli": "^8.0.0" }
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "@fontsource/readex-pro": "^5.0.0"
+  }
 }
