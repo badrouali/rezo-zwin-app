@@ -17,10 +17,12 @@ async function connect() {
   await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
 }
 const js = (code) => new Promise((ok, ko) => {
-  const n = ++id, h = (e) => {
+  const n = ++id;
+  const stop = setTimeout(() => ko(new Error('pas de réponse de la page (connexion ' + ws.readyState + ') : ' + code.slice(0, 80))), 40000);
+  const h = (e) => {
     const m = JSON.parse(e.data);
     if (m.id !== n) return;
-    ws.removeEventListener('message', h);
+    ws.removeEventListener('message', h); clearTimeout(stop);
     m.result?.exceptionDetails ? ko(new Error(m.result.exceptionDetails.exception?.description || 'erreur JS')) : ok(m.result?.result?.value);
   };
   ws.addEventListener('message', h);
@@ -48,6 +50,7 @@ try {
   await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); await wait(16000);
   const rooms = await js("return document.querySelector('#rooms').textContent"); say('Marquage', rooms || 'vide'); need(rooms, 'marquage impossible');
 } catch (e) { need(false, String(e.message || e)); }
+say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
 console.log(`::notice title=Rapport::${report.join(' ⏎ ').replace(/\n/g, ' ').slice(0, 3800)}`);
