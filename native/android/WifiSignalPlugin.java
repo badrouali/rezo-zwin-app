@@ -7,8 +7,10 @@ import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.telephony.CellSignalStrength;
+import android.telephony.CellSignalStrengthGsm;
 import android.telephony.CellSignalStrengthLte;
 import android.telephony.CellSignalStrengthNr;
+import android.telephony.CellSignalStrengthWcdma;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -73,6 +75,10 @@ public class WifiSignalPlugin extends Plugin {
                 } else if (s instanceof CellSignalStrengthLte && !found) {
                     CellSignalStrengthLte lte = (CellSignalStrengthLte) s;
                     found = fill(cell, "4G", lte.getRsrp(), lte.getRssnr());
+                } else if (s instanceof CellSignalStrengthWcdma && !found) {
+                    cell.put("tech", "3G");
+                } else if (s instanceof CellSignalStrengthGsm && !found) {
+                    cell.put("tech", "2G");
                 }
             }
             return cell;

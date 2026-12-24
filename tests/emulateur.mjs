@@ -2,7 +2,8 @@
 import { execSync } from 'node:child_process';
 const sh = (c) => execSync(c, { encoding: 'utf8' }).trim();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const say = (t, v) => console.log(`::notice title=${t}::${typeof v === 'string' ? v : JSON.stringify(v)}`);
+// GitHub limite le nombre de messages : tout part en un seul rapport à la fin
+const report = [], say = (t, v) => { report.push(`${t} = ${typeof v === 'string' ? v : JSON.stringify(v)}`); console.log(report.at(-1)); };
 const ID = 'ma.rezozwin.app';
 sh('adb logcat -c');
 sh(`adb shell am start -W -n ${ID}/.MainActivity`);
@@ -27,7 +28,7 @@ const js = (code) => new Promise((ok, ko) => {
 });
 const screen = "return ['#word','#say','#mode','#pill','#introText'].map((s)=>document.querySelector(s)).filter((e)=>e.offsetParent).map((e)=>e.textContent).join(' | ')";
 const read = () => js('return await Capacitor.Plugins.WifiSignal.read()');
-const need = (ok, what) => { if (!ok) { console.log(`::error title=Essai::${what}`); process.exitCode = 1; } };
+const need = (ok, what) => { if (!ok) { say('ÉCHEC', what); process.exitCode = 1; } };
 try {
   await connect();
   say('Page', await js('return document.title + " " + innerWidth + "x" + innerHeight + " tuto=" + document.querySelector("#tuto").open'));
@@ -36,7 +37,12 @@ try {
   const net = await js("const o={};try{const a=performance.now();await fetch('https://cp.cloudflare.com/generate_204?n='+a,{mode:'no-cors',cache:'no-store'});o.ping=Math.round(performance.now()-a)}catch(e){o.ping=String(e)}try{const r=await fetch('https://speed.cloudflare.com/__down?bytes=250000',{cache:'no-store'});o.debit=r.status+' '+(await r.arrayBuffer()).byteLength}catch(e){o.debit=String(e)}return o");
   say('Mesures', net); need(typeof net.ping === 'number', 'temps de réponse impossible'); need(/^200 250000/.test(net.debit), 'débit impossible : ' + net.debit);
   sh('adb shell svc wifi disable'); await wait(8000);
-  const cell = await read(); say('Signal en 4G', cell); need(cell?.type === 'cellular' && cell.cell?.rsrp !== undefined, 'signal 4G non lu');
+  const cell = await read(); say('Signal mobile', cell); need(cell?.type === 'cellular' && cell.cell?.level !== undefined, 'signal mobile non lu');
+  say('Détail Android', sh("adb shell dumpsys telephony.registry | grep -m1 mSignalStrength= || true").slice(0, 700));
+  // Le réseau baisse puis remonte : l'app doit le voir
+  const levels = [];
+  for (const p of [0, 4, 1]) { sh(`adb emu gsm signal-profile ${p}`); await wait(5000); const c = (await read()).cell; levels.push([p, c?.level, c?.rsrp ?? null, c?.tech ?? null]); }
+  say('Signal qui varie [réglage, barres, dBm, réseau]', levels); need(new Set(levels.map((l) => l[1])).size > 1, 'le signal ne varie pas');
   await js("document.querySelector('#tuto').close();document.querySelector('#go').click()"); await wait(14000);
   const live = await js(screen); say('Recherche', live); need(await js("return !document.querySelector('#live').hidden"), 'la recherche ne démarre pas');
   await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); await wait(16000);
@@ -44,4 +50,5 @@ try {
 } catch (e) { need(false, String(e.message || e)); }
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
+console.log(`::notice title=Rapport::${report.join(' ⏎ ').replace(/\n/g, ' ').slice(0, 3800)}`);
 process.exit(process.exitCode || 0);
