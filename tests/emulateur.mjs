@@ -53,7 +53,8 @@ try {
 say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
 say('Raison de fermeture', sh(`adb shell dumpsys activity exit-info ${ID} | grep -E 'reason=|description=|subreason' | head -6 || true`).replace(/\s+/g, ' ').slice(0, 700));
-say('Journal', sh(`adb logcat -d | grep -iE 'rezozwin|lowmemory|chromium|Fatal|SIG' | grep -viE 'InputDispatcher|WindowManager|console' | tail -12 || true`).slice(0, 1700));
+say('Mémoire', sh("adb shell cat /proc/meminfo | grep -E 'MemTotal|MemAvailable' || true").replace(/\s+/g, ' '));
+say('Journal', sh(`adb logcat -d -b all | grep -iE 'am_kill|am_proc_died|am_crash|am_anr|has died|killing|lowmemorykiller|lmkd|Fatal signal|force.?stop|Force stopping' | tail -14 || true`).slice(0, 2400));
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
 const all = report.join(' ⏎ ').replace(/\r?\n/g, ' ¶ ');
 for (let i = 0; i < Math.min(all.length, 9 * 3500); i += 3500) console.log(`::notice title=Rapport ${1 + i / 3500}::${all.slice(i, i + 3500)}`);
