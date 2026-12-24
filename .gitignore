@@ -1,0 +1,31 @@
+# Dépendances
+node_modules/
+
+# Projets générés (« / » devant : seulement à la racine, pas native/android)
+/android/
+/ios/
+/dist/
+
+# Clés de signature et fichiers privés : ne jamais les publier
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+.env
+.env.*
+google-services.json
+GoogleService-Info.plist
+
+# Fichiers fabriqués
+*.apk
+*.aab
+*.ipa
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
