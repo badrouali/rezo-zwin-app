@@ -11,9 +11,8 @@ Tu marches, une flèche te guide, l'écran passe du rouge au vert, et une carte 
 
 ## Installer l'app Android
 
-1. Ouvrir l'onglet **Actions** du dépôt, puis la dernière exécution réussie de « Application Android ».
-2. Télécharger `rezo-zwin-android` et ouvrir le fichier `.apk` qu'il contient sur le téléphone.
-3. Autoriser l'installation si Android le demande.
+1. Sur le téléphone, ouvrir [rezo-zwin.apk](https://github.com/badrouali/rezo-zwin-app/releases/latest/download/rezo-zwin.apk).
+2. Ouvrir le fichier téléchargé et autoriser l'installation si Android le demande.
 
 C'est une version de test, signée avec une clé de test : elle ne convient pas au Play Store.
 
@@ -62,7 +61,7 @@ Sur un Mac avec Xcode : `npm install`, `npm run ios`, puis `npx cap open ios`.
 
     npm test
 
-Les tests vérifient le calcul des notes, les conseils, le compteur de pas et la boussole (300 parcours simulés).
+Les tests vérifient le calcul des notes, les conseils, le compteur de pas et la boussole (300 parcours simulés). À chaque envoi, GitHub lance aussi l'app sur un téléphone Android virtuel (`tests/emulateur.mjs`).
 
 ## Technique
 
@@ -74,4 +73,4 @@ Aucune licence ouverte : tous droits réservés.
 
 ## Pas encore vérifié
 
-La compilation Android et iPhone, et les mesures sur de vrais téléphones.
+L'app sur de vrais téléphones, et la compilation iPhone.

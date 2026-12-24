@@ -1,11 +1,13 @@
 name: Application Android
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   apk:
+    name: Fabriquer
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,15 +15,64 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      # Même clé de test à chaque fois : une nouvelle version s'installe par-dessus l'ancienne
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cle-de-test-v1
       - run: npm install
       - run: npm test
       - run: npm run android
       - name: Icône
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android
+      - name: Numéro de version
+        run: sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"0.1.${{ github.run_number }}\"/" android/app/build.gradle
       - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
         working-directory: android
+      - name: Contenu du fichier
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk rezo-zwin.apk
+          T=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          echo "::notice title=Fichier::$($T/aapt2 dump badging rezo-zwin.apk | grep -E "^package|dkVersion|uses-permission" | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
           name: rezo-zwin-android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: rezo-zwin.apk
+
+  essai:
+    name: Essayer sur un téléphone virtuel
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: rezo-zwin-android }
+      - name: Accélération matérielle
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: adb install rezo-zwin.apk && node tests/emulateur.mjs
+
+  publier:
+    name: Lien de téléchargement
+    needs: essai
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: rezo-zwin-android }
+      - run: gh release create "v0.1.${{ github.run_number }}" rezo-zwin.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Rézo Zwin 0.1.${{ github.run_number }} (test)" --notes "Version de test pour Android. Sur le téléphone, toucher rezo-zwin.apk, puis l'ouvrir et autoriser l'installation."
+        env:
+          GH_TOKEN: ${{ github.token }}
