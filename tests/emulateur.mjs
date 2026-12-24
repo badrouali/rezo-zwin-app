@@ -47,11 +47,14 @@ try {
   say('Signal qui varie [réglage, barres, dBm, réseau]', levels); need(new Set(levels.map((l) => l[1])).size > 1, 'le signal ne varie pas');
   await js("document.querySelector('#tuto').close();document.querySelector('#go').click()"); await wait(14000);
   const live = await js(screen); say('Recherche', live); need(await js("return !document.querySelector('#live').hidden"), 'la recherche ne démarre pas');
-  await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); await wait(16000);
+  await js("document.querySelector('#mark').click();document.querySelector('#roomForm .blue').click()"); for (let k = 0; k < 8; k++) { await wait(2000); say('  marquage ' + (k + 1) * 2 + ' s', (await js("return (document.querySelector('#measuring').hidden?'fini':'mesure '+document.querySelector('#measuring i').style.width)"))); }
   const rooms = await js("return document.querySelector('#rooms').textContent"); say('Marquage', rooms || 'vide'); need(rooms, 'marquage impossible');
 } catch (e) { need(false, String(e.message || e)); }
 say('App en marche', sh(`adb shell pidof ${ID} || true`) || 'non');
 const crash = sh("adb logcat -d -b crash | tail -15 || true").replace(/\n/g, ' ⏎ ');
+say('Raison de fermeture', sh(`adb shell dumpsys activity exit-info ${ID} | grep -E 'reason=|description=|subreason' | head -6 || true`).replace(/\s+/g, ' ').slice(0, 700));
+say('Journal', sh(`adb logcat -d | grep -iE 'rezozwin|lowmemory|chromium|Fatal|SIG' | grep -viE 'InputDispatcher|WindowManager|console' | tail -12 || true`).slice(0, 1700));
 say('Plantage', crash.includes(ID) ? crash.slice(0, 900) : 'aucun'); need(!crash.includes(ID), "l'app a planté");
-console.log(`::notice title=Rapport::${report.join(' ⏎ ').replace(/\n/g, ' ').slice(0, 3800)}`);
+const all = report.join(' ⏎ ').replace(/\r?\n/g, ' ¶ ');
+for (let i = 0; i < Math.min(all.length, 9 * 3500); i += 3500) console.log(`::notice title=Rapport ${1 + i / 3500}::${all.slice(i, i + 3500)}`);
 process.exit(process.exitCode || 0);
